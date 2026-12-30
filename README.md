@@ -1,162 +1,119 @@
-<div align="center">
-  <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Chest_Xray_PA_3-8-2010.png/640px-Chest_Xray_PA_3-8-2010.png" alt="Synaura Logo" width="120" />
-  <h1>Synaura AI Radiology Intelligence</h1>
-  <p><strong>Next-Generation Explainable AI for Chest X-Ray Analysis</strong></p>
+# Synaura — Uncertainty-Aware, Dual-Path Evidence Retrieval RAG for Grounded Radiology Analysis
 
-  [![React](https://img.shields.io/badge/React-18.x-blue.svg?style=for-the-badge&logo=react)](https://reactjs.org/)
-  [![Next.js](https://img.shields.io/badge/Next.js-15.x-black.svg?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-  [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-  [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg?style=for-the-badge&logo=pytorch)](https://pytorch.org/)
-  [![Llama 3](https://img.shields.io/badge/Llama_3-Groq_Cloud-10b981.svg?style=for-the-badge)](https://groq.com/)
-  [![LangChain](https://img.shields.io/badge/LangChain-RAG-FF9900.svg?style=for-the-badge)](https://langchain.com/)
-</div>
+[![Paper Status](https://img.shields.io/badge/Paper-Accepted%20%28In%20Press%29-174c82?style=flat-square)](#citation)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-Deep%20Learning-ee4c2c?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Next.js](https://img.shields.io/badge/Frontend-Next.js-111827?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![Live Demo](https://img.shields.io/badge/Demo-synaura.vercel.app-0f4c5c?style=flat-square&logo=vercel&logoColor=white)](https://synaura.vercel.app/)
 
-<br />
-
-## 🌟 Overview
-
-**Synaura** is an advanced, end-to-end AI radiology intelligence system built to assist clinicians in analyzing Chest X-rays. Unlike traditional "black-box" models that output a single prediction, Synaura focuses entirely on **explainability, uncertainty quantification, and clinical reasoning**. 
-
-By unifying Deep Learning (CNNs), Fuzzy Logic, Computer Vision (GradCAM), and Retrieval-Augmented Generation (RAG) powered by Large Language Models, Synaura delivers highly accurate predictions backed by transparent visual evidence and formal clinical reports.
+> **Accepted (In Press):** *A Hybrid Dense Embedding Retrieval and Type-2 Fuzzy Logic Enhanced Retrieval-Augmented Generation Framework for Radiographic Analysis* — Ashish Kumar, Sonakshi Vij, Oscar Castillo (*Journal of Multiple-Valued Logic and Soft Computing*).
 
 ---
 
-## 🚀 Key Features & Pipeline
+## Overview
 
-Synaura operates on a sophisticated 5-step computational pipeline:
+Automated chest X-ray report generation with Large Language Models (LLMs) commonly suffers from three failure modes: **clinical hallucination**, **confirmation bias** (single-path retrieval only fetching supporting evidence), and **weak spatial-to-text alignment**.
 
-1. **Input Processing (Tensor Normalization)**
-   * Chest X-ray images (PNG, JPG, DICOM) are securely uploaded, resized to `224x224`, and normalized into PyTorch tensors for rapid inference.
-2. **CNN Classification (DenseNet-121)**
-   * A custom-trained deep learning architecture (DenseNet-121) performs multi-class pathology classification (Normal, Pneumonia, Edema, Consolidation, Cardiomegaly).
-3. **Fuzzy Inference Confidence**
-   * Eliminates overconfident "softmax" scores. Synaura uses fuzzy logic rules to map raw logits into probabilistic **Fuzzy Intervals (e.g., [89.5% - 94.2%])**, quantifying the model's true diagnostic uncertainty.
-4. **GradCAM Localization Overlay**
-   * Generates a heatmap of model activations, explicitly highlighting the specific lung regions the AI focused on to make its decision, proving visual transparency.
-5. **Dual-Retrieval Hybrid RAG (Support & Differential)**
-   * Synaura does not just search for the predicted disease. It dynamically spawns two parallel queries:
-     * **Support Query**: Searches the medical literature to confirm the primary diagnosis based on the GradCAM region.
-     * **Differential Query**: Deliberately searches for alternative diseases that *mimic* the identified imaging patterns, ensuring the LLM considers critical differentials (especially when the fuzzy confidence is < 98%).
-   * Both queries search a FAISS + BM25 Hybrid index. The retrieved evidence is passed to a **Groq-powered Llama-3.1-8b** LLM to generate an instant, HIPAA-compliant clinical report.
-6. **Direct Medical-Grade PDF Export**
-   * Instantly generate and download the final clinical findings (including text and heatmap imagery) as a formalized, beautifully styled A4 PDF document using a custom `jsPDF` engine.
+**Synaura** is a multi-stage, evidence-grounded radiology RAG framework designed to address all three by combining:
+
+1. **Visual Grounding to Explicit Textual Regions:** Extracts Grad-CAM anatomical localization and converts spatial focus into explicit anatomical region descriptors injected into the prompt.
+2. **Type-2 Fuzzy Interval Uncertainty Calibration:** Converts point classifier probabilities into confidence intervals `[p - δ, p + δ]` mapped to structured linguistic qualifiers (e.g., *strongly suggestive*, *suggestive*, *possible*) so downstream LLM generation avoids overconfident statements.
+3. **Hybrid Sparse–Dense Retrieval (`BM25 + FAISS`):** Combines lexical precision (`BM25`) with semantic dense search (`FAISS` + Hugging Face embeddings) over a curated clinical abstract corpus.
+4. **Dual-Path Evidence Retrieval (DER):** Issues two complementary queries — a **positive evidence path** (supporting findings) and a **negative / differential path** (contradictory findings & ruling-out criteria) — to reduce confirmation bias.
+5. **Structured Report Refinement:** Validates consistency across predicted findings, spatial region text, uncertainty intervals, and retrieved evidence before emitting the final report.
 
 ---
 
-## 📁 Folder Structure
+## Benchmark Results (MIMIC-CXR Controlled Evaluation, N = 125)
 
-```text
-Synaura_RAG/
-├── backend/                  # FastAPI & Python AI Pipeline
-│   ├── main.py               # Application entry point (API definitions)
-│   ├── classify/             # DenseNet-121 CNN and Fuzzy Logic module
-│   │   └── clasification.py
-│   ├── vision/               # Computer Vision modules
-│   │   └── gradcam.py        # Heatmap and bounding box generation
-│   ├── rag/                  # Retrieval-Augmented Generation logic
-│   │   ├── dual_retrieval.py # Spawns Support & Differential queries
-│   │   ├── hybrid_retriever.py # FAISS (Dense) + BM25 (Sparse) search
-│   │   ├── imedrag.py        # Clinical report structuring
-│   │   └── build_index.py    # Vector DB initialization scripts
-│   ├── data/                 # FAISS indexes & medical corpus
-│   └── evaluation/           # Scripts to evaluate RAG hit-rates
-│
-├── frontend/                 # Next.js & React UI
-│   ├── next.config.ts        # Next.js API proxy to backend
-│   ├── src/
-│   │   ├── app/              # App router (pages, layout, global css)
-│   │   └── components/       # UI Components
-│   │       ├── Demo.tsx      # Main workspace and PDF generation logic
-│   │       ├── Hero.tsx      # Landing page header
-│   │       └── HowItWorks.tsx# Pipeline explanation UI
-│   ├── public/               # Static assets
-│   └── package.json          
-│
-├── .env                      # Environment variables (API Keys)
-└── README.md                 # You are here!
-```
+A key empirical finding of our study is the **Vanilla RAG Penalty**: naive single-pass RAG introduced retrieval noise that degraded clinical graph structure (`RadGraph-F1`: `0.411 → 0.361`). Rationale-guided querying (`RAG2`), Dual-Path Evidence Retrieval (`DER`), hybrid `BM25 + FAISS`, and refinement recovered factual consistency while substantially improving diagnostic and spatial grounding metrics:
+
+| System Configuration | CheXbert-F1 | RadGraph-F1 | Region-F1 | MeanSim@1 | MeanSim@3 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Baseline LLM | 0.406 | **0.411** | 0.460 | 0.915 | 0.915 |
+| Vanilla RAG | 0.432 | 0.361 | 0.550 | 0.942 | 0.938 |
+| RAG2 (Rationale-Guided) | 0.466 | 0.388 | 0.557 | 0.947 | 0.946 |
+| + Dual-Path Evidence Retrieval (DER) | 0.471 | 0.398 | 0.689 | 0.965 | **0.966** |
+| + Hybrid Retrieval (BM25 + FAISS) | 0.517 | 0.401 | **0.720** | **0.969** | **0.966** |
+| **Synaura (Full + Refinement)** | **0.521** | 0.407 | **0.720** | **0.969** | **0.966** |
+
+*Note on LLM backends:* Paper benchmark evaluations used `LLaMA 3.3 70B` via the Groq API; the interactive web app defaults to a lighter model (`Llama-3.1-8b-instant`) for low-latency demo responsiveness (configurable via environment variables).
 
 ---
 
-## 🛠️ Tech Stack
+## Architecture Pipeline
 
-### Frontend (User Interface)
-* **Framework**: Next.js (App Router), React
-* **Styling**: Tailwind CSS v4, Framer Motion (Micro-animations)
-* **Icons**: Lucide React
-* **PDF Engine**: jsPDF (Client-side generation)
-
-### Backend (AI & Logic)
-* **Server**: FastAPI, Uvicorn, Python
-* **Deep Learning**: PyTorch, torchvision, OpenCV (GradCAM extraction)
-* **RAG / NLP**: LangChain, HuggingFace (`sentence-transformers/all-MiniLM-L6-v2`)
-* **Vector DB**: FAISS (Hybrid with BM25)
-* **LLM Engine**: Groq API (Llama-3.1-8b-instant)
+| Stage | Module | Responsibility |
+| :---: | :--- | :--- |
+| **1** | **Preprocessing** | Converts PNG/JPG/DICOM radiographs to normalized `224×224` PyTorch tensors |
+| **2** | **Classification & Visual Grounding** | DenseNet-121 multi-label backbone + Grad-CAM anatomical region extraction |
+| **3** | **Type-2 Fuzzy Calibration** | Maps classifier confidence into uncertainty intervals & linguistic constraints |
+| **4** | **Hybrid Retrieval (`BM25 + FAISS`)** | Lexical + dense embedding retrieval (`sentence-transformers/all-MiniLM-L6-v2`) |
+| **5** | **Dual-Path Evidence Retrieval (DER)** | Parallel supporting & counterfactual differential evidence retrieval |
+| **6** | **Structured Generation & Refinement** | Prompt-grounded report synthesis, consistency verification, and PDF report export |
 
 ---
 
-## 💻 Getting Started
+## Tech Stack
+
+- **ML / Retrieval:** PyTorch, torchvision, Hugging Face `sentence-transformers`, LangChain, FAISS, BM25, OpenCV
+- **Backend:** FastAPI, Uvicorn, Pytest, Ruff, Docker
+- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, jsPDF
+
+---
+
+## Quick Start
 
 ### Prerequisites
-* **Node.js** (v18+ recommended)
-* **Python** (v3.9+ recommended)
-* A **Groq API Key** for the LLM report generation.
+- Python 3.10+
+- Node.js 18+
+- Groq API key (for LLM inference)
 
-### 1. Clone the Repository
+### 1. Clone the repository
 ```bash
-git clone https://github.com/your-username/synaura-rag.git
-cd synaura-rag
+git clone https://github.com/AshParmar/Synaura.git
+cd Synaura
 ```
 
-### 2. Backend Setup
-```bash
-# Navigate to backend
-cd backend
-
-# Create virtual environment and activate
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Set up your environment variables
-# Create a .env file in the root directory (c:\Synaura_RAG\.env) and add:
+### 2. Configure environment variables
+Create a `.env` file in the project root (do **not** commit API keys):
+```env
 GROQ_API_KEY=your_groq_api_key_here
-GEMINI_API_KEY=your_gemini_api_key_here
+```
 
-# Start the FastAPI server
+### 3. Run the backend
+```bash
+pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
-*The backend API will run on `http://localhost:8000`*
 
-### 3. Frontend Setup
+### 4. Run the frontend
 ```bash
-# Navigate to frontend (in a new terminal)
 cd frontend
-
-# Install dependencies
 npm install
-
-# Start the Next.js development server
 npm run dev
 ```
-*The frontend interface will be accessible at `http://localhost:3000`*
+Open `http://localhost:3000` in your browser.
 
 ---
 
-## 📸 Interface Sneak Peek
+## Citation
 
-Synaura features a breathtaking, premium "dark-mode" clinical interface built with Tailwind CSS and animated entirely using Framer Motion. 
+If you build on this work, please cite:
 
-- **Landing Page**: Explains the precise technical pipeline (CNN -> Fuzzy -> GradCAM -> Hybrid RAG).
-- **Interactive Workspace**: A clean drag-and-drop system to upload scans and instantly view bounding boxes, GradCAM overlays, fuzzy logic intervals, and LLM text side-by-side.
-- **Report Exporter**: Click a button to instantly download a professional, high-fidelity A4 white-paper PDF.
+```bibtex
+@article{kumar2027synaura,
+  title   = {A Hybrid Dense Embedding Retrieval and Type-2 Fuzzy Logic Enhanced Retrieval-Augmented Generation Framework for Radiographic Analysis},
+  author  = {Kumar, Ashish and Vij, Sonakshi and Castillo, Oscar},
+  journal = {Journal of Multiple-Valued Logic and Soft Computing},
+  note    = {Accepted, In Press},
+  year    = {2027}
+}
+```
 
 ---
 
-## 🛡️ License & Disclaimer
+## Research Disclaimer
 
-**Disclaimer**: Synaura is an experimental AI pipeline designed for educational, research, and demonstration purposes. It is **not** an FDA-approved medical device. It should not be used for actual diagnostic or clinical decision-making without the oversight of a certified radiologist.
-
-Released under the [MIT License](LICENSE).
+**For academic research and educational demonstration only.** Synaura is **not** a certified medical device, has not undergone clinical trials or FDA/CE/MDR approval, and should **never** be used for clinical diagnosis, treatment, or with protected patient health information (PHI).
